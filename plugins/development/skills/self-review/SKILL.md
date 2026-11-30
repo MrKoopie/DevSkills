@@ -22,12 +22,15 @@ requirements (with IDs when available), project guidelines and the exact candida
    behavior silently changed.
 3. **Check the project's rules against the actual code.** Apply the conventions
    that govern the touched area. Review ownership, readability and duplication
-   in the end-to-end flow. For each remaining concern, name the file, the
-   triggering condition and its effect on the requirement or caller.
-4. **Fix and recheck.** Correct in-scope defects and missing coverage, reread the
-   resulting diff and rerun checks affected by each fix. Record commands and
-   observed results against the final tree. Carry forward a required check that
-   could not run and explain the remaining uncertainty.
+   in the end-to-end flow. Trace the changed path from its entry point to its
+   result. Check that the conditions and order match the requirements, including
+   error paths. Look for a redundant branch, helper, or layer that can be removed
+   while preserving behavior for callers. For each remaining concern, name the
+   file, the triggering condition and its effect on the requirement or caller.
+4. **Fix and recheck.** Correct in-scope defects and missing coverage, apply
+   justified in-scope simplifications, reread the diff, and rerun affected checks.
+   Record commands and observed results against the final tree. Carry forward a
+   required check that could not run and explain the remaining uncertainty.
 5. **Return the handoff.** Summarize the reviewed base, revision and local
    changes, functional coverage, corrections, test results and open findings.
    Label the result as the builder's self-review. In the feature workflow, send

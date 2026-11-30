@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BlsGSx5YHiwit+BLhu8U35gbsEfPzt7XBcrHi8yN7O4='; style-src 'unsafe-inline'; connect-src 'self'; media-src data:; base-uri 'none'; form-action 'none'">
+  <title>PR and MR review</title>
+  <style>
+    :root {
+      font: 16px/1.55 system-ui, sans-serif;
+      color: #172c27;
+      background: #f4f6f2;
+      --accent: #235747;
+      --muted: #52675d;
+      --line: #d8e1d8;
+      --wash: #e8f0e8;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
+    h1 { font-size: 1.3rem; }
+    h2 { font-size: 1rem; }
+    h3 { font-size: .95rem; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    button, input { font: inherit; }
+    button, summary { cursor: pointer; }
+    :focus-visible { outline: 3px solid #4b8e72; outline-offset: 3px; }
+    .topbar {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px;
+      min-height: 62px; padding: 12px clamp(18px, 3vw, 42px);
+      background: #133f34; color: #ecf5ee;
+    }
+    .topbar a { color: inherit; }
+    main { max-width: 1240px; margin: 0 auto; padding: clamp(18px, 3vw, 42px); }
+    #import-status { color: var(--muted); margin-bottom: 12px; }
+    #import-status[data-error] { color: #9a2f28; }
+    .layout {
+      display: grid; grid-template-columns: minmax(205px, 290px) minmax(0, 1fr);
+      gap: 24px; align-items: start;
+    }
+    .threads h2 { display: flex; justify-content: space-between; padding: 8px 8px 13px; }
+    #count { color: var(--muted); font-weight: 500; }
+    #thread-list { display: grid; gap: 5px; }
+    .thread {
+      display: grid; grid-template-columns: 1.65rem minmax(0, 1fr) auto;
+      gap: 8px; align-items: baseline; width: 100%; min-height: 44px;
+      text-align: left; line-height: 1.35; padding: 10px 12px; color: inherit;
+      background: transparent; border: 1px solid transparent; border-radius: 8px;
+      overflow-wrap: anywhere;
+    }
+    .thread:hover { background: #edf2eb; }
+    .thread[aria-current=true] { background: var(--wash); border-color: #b9d0c0; color: #174635; font-weight: 650; }
+    .thread-number, .thread-check, .status { color: var(--accent); font-weight: 650; }
+    .thread-scores { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+    #copy-approvals { margin: 14px 0 0; padding: 6px 10px; color: var(--accent); background: #fff; border: 1px solid #b9d0c0; border-radius: 7px; }
+    #copy-approvals:disabled { opacity: .6; cursor: default; }
+    .selection-help, #approval-status { color: var(--muted); font-size: .85rem; margin-top: 7px; }
+    #manual-copy { width: 100%; margin-top: 6px; padding: 6px; }
+    .detail { min-width: 0; padding: clamp(20px, 3vw, 38px); display: grid; gap: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+    .detail > h2 { font-size: clamp(1.6rem, 2.8vw, 2.4rem); line-height: 1.15; letter-spacing: -.03em; }
+    .topic-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: .85rem; }
+    .point-number { background: var(--wash); color: var(--accent); padding: 2px 8px; border-radius: 5px; font-weight: 700; }
+    .approval { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
+    .approval input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+    .proposal { padding: 15px 18px; background: #eff4ee; border-left: 3px solid #80a991; border-radius: 0 7px 7px 0; }
+    .proposal h3, .evidence h3, .evidence li + li { margin-bottom: 5px; }
+    .evidence ul, .scores ul { padding-left: 1.25rem; margin: 0; }
+    .scores li + li { margin-top: 6px; }
+    details { border-top: 1px solid var(--line); padding-top: 13px; }
+    summary { font-weight: 600; }
+    video { display: block; width: 100%; aspect-ratio: 24 / 17; margin-top: 10px; background: #14211e; border-radius: 8px; }
+    .video-description { margin-top: 8px; color: var(--muted); }
+    .sources { font-size: .9rem; }
+    .code-links { display: grid; gap: 8px; padding: 0; margin: 12px 0 0; list-style: none; }
+    .code-links a { display: grid; gap: 3px; border-left: 3px solid #80a991; background: #eff4ee; padding: 8px 12px; overflow-wrap: anywhere; }
+    .code-links code, .note-meta { color: var(--muted); font-size: .82rem; }
+    .note { margin-top: 14px; }
+    .note-body { white-space: pre-wrap; }
+    @media (max-width: 620px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="review-title">PR and MR review</h1>
+    <a id="review-link" target="_blank" rel="noopener noreferrer" hidden>Open review ↗</a>
+  </header>
+  <main>
+    <p id="import-status" role="status">Open the review link in a browser with JavaScript enabled.</p>
+    <div id="review" class="layout" hidden>
+      <nav class="threads" aria-label="Discussions">
+        <h2>Discussions <span id="count"></span></h2>
+        <div id="thread-list"></div>
+        <button id="copy-approvals" type="button" disabled>Copy selected points</button>
+        <p class="selection-help">Selections stay in this browser. Confirm your decision in the Codex chat.</p>
+        <p id="approval-status" role="status"></p>
+        <input id="manual-copy" type="text" readonly hidden aria-label="Selected points">
+      </nav>
+      <article class="detail" aria-labelledby="title">
+        <div class="topic-meta">
+          <span id="point-number" class="point-number"></span>
+          <span id="status" class="status"></span>
+        </div>
+        <h2 id="title"></h2>
+        <label class="approval"><input id="approve" type="checkbox"> Approve for implementation</label>
+        <p id="observation"></p>
+        <section class="evidence">
+          <h3>Evidence</h3>
+          <ul id="evidence"></ul>
+        </section>
+        <section class="scores" id="score-section" hidden>
+          <h3>Review scores</h3>
+          <ul id="review-scores"></ul>
+        </section>
+        <details id="demo" hidden>
+          <summary>Watch demonstration</summary>
+          <p class="video-description" id="video-description"></p>
+          <video id="demo-video" controls playsinline preload="none"></video>
+          <p id="video-error" role="status" hidden>This browser could not play the video.</p>
+        </details>
+        <section class="proposal">
+          <h3>Proposed action</h3>
+          <p id="proposal"></p>
+        </section>
+        <div class="sources"><a id="discussion-link" target="_blank" rel="noopener noreferrer">Open discussion ↗</a></div>
+        <details id="references-section">
+          <summary>Code and source references</summary>
+          <ul id="references" class="code-links"></ul>
+        </details>
+        <details id="comments-section">
+          <summary>Review comments</summary>
+          <div id="comments"></div>
+        </details>
+      </article>
+    </div>
+  </main>
+  <script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const approval = byId('approve');
+  const demo = byId('demo');
+  const video = byId('demo-video');
+  const copy = byId('copy-approvals');
+  const manualCopy = byId('manual-copy');
+  const evidenceTypes = new Map([
+    ['observed', 'Observed behavior'],
+    ['fixture', 'Fixture simulation'],
+    ['external-read-only', 'External read-only check'],
+    ['source', 'Source inspection']
+  ]);
+  const storagePrefix = 'pr-review-viewer.v1:';
+  let review;
+  let selected;
+  let approved = new Set();
+  let buttons = [];
+
+  function makeElement(tag, content, className) {
+    const node = document.createElement(tag);
+    if (content !== undefined) node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function text(value, field) {
+    if (typeof value !== 'string' || value.trim() === '') throw new Error(field + ' must be text.');
+    return value;
+  }
+
+  function webUrl(value, field) {
+    const source = text(value, field);
+    try {
+      const url = new URL(source);
+      if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+    } catch {}
+    throw new Error(field + ' must be an HTTP or HTTPS URL.');
+  }
+
+  function list(value, field) {
+    if (!Array.isArray(value)) throw new Error(field + ' must be an array.');
+    return value;
+  }
+
+  function parseReview(contents) {
+    let input;
+    try {
+      input = JSON.parse(contents.replace(/^\uFEFF/, ''));
+    } catch {
+      throw new Error('The file is not valid JSON.');
+    }
+    if (input?.version !== 1) throw new Error('The file must use review format version 1.');
+
+    const meta = input.review;
+    const id = text(meta?.id, 'review.id');
+    const project = text(meta?.project, 'review.project');
+    const reference = text(meta?.reference, 'review.reference');
+    const url = webUrl(meta?.url, 'review.url');
+    const numbers = new Set();
+    const ids = new Set();
+    const discussions = list(input.discussions, 'discussions').map((item, index) => {
+      const field = 'discussions[' + index + ']';
+      const number = item?.number;
+      if (!Number.isSafeInteger(number) || number < 1 || numbers.has(number)) {
+        throw new Error(field + '.number must be a unique positive integer.');
+      }
+      numbers.add(number);
+      const discussionId = text(item.id, field + '.id');
+      if (ids.has(discussionId)) throw new Error(field + '.id must be unique.');
+      ids.add(discussionId);
+      const evidence = list(item.evidence, field + '.evidence').map((entry, evidenceIndex) => {
+        const evidenceField = field + '.evidence[' + evidenceIndex + ']';
+        if (!evidenceTypes.has(entry?.type)) throw new Error(evidenceField + '.type is not recognized.');
+        return {type: entry.type, summary: text(entry.summary, evidenceField + '.summary')};
+      });
+      if (!evidence.length) throw new Error(field + ' needs at least one evidence entry.');
+      const references = list(item.references ?? [], field + '.references').map((entry, referenceIndex) => {
+        const referenceField = field + '.references[' + referenceIndex + ']';
+        return {
+          label: text(entry?.label, referenceField + '.label'),
+          url: webUrl(entry?.url, referenceField + '.url'),
+          location: entry?.location == null ? '' : text(entry.location, referenceField + '.location')
+        };
+      });
+      const comments = list(item.comments ?? [], field + '.comments').map((entry, commentIndex) => {
+        const commentField = field + '.comments[' + commentIndex + ']';
+        if (typeof entry?.text !== 'string') throw new Error(commentField + '.text must be a string.');
+        return {
+          author: text(entry.author, commentField + '.author'),
+          date: entry.date == null ? '' : text(entry.date, commentField + '.date'),
+          text: entry.text,
+          translated: entry.translated === true
+        };
+      });
+      const scores = list(item.scores ?? [], field + '.scores').map((entry, scoreIndex) => {
+        const scoreField = field + '.scores[' + scoreIndex + ']';
+        const value = entry?.value;
+        if (!Number.isInteger(value) || value < 0 || value > 100) {
+          throw new Error(scoreField + '.value must be an integer from 0 to 100.');
+        }
+        return {
+          value,
+          claim: text(entry.claim, scoreField + '.claim'),
+          rationale: text(entry.rationale, scoreField + '.rationale'),
+          recommendation: text(entry.recommendation, scoreField + '.recommendation')
+        };
+      });
+      const demonstration = item.video == null ? null : {
+        src: text(item.video.src, field + '.video.src'),
+        description: text(item.video.description, field + '.video.description')
+      };
+      if (demonstration && !/^data:video\/(?:webm|mp4);base64,[A-Za-z0-9+/]+={0,2}$/.test(demonstration.src)) {
+        throw new Error(field + '.video.src must be embedded WebM or MP4 data.');
+      }
+      return {
+        id: discussionId, number, evidence, references, comments, scores, video: demonstration,
+        title: text(item.title, field + '.title'),
+        status: text(item.status, field + '.status'),
+        observation: text(item.observation, field + '.observation'),
+        proposal: text(item.proposal, field + '.proposal'),
+        url: webUrl(item.url, field + '.url')
+      };
+    });
+    discussions.sort((a, b) => a.number - b.number);
+    return {id, project, reference, url, discussions};
+  }
+
+  function renderSelection() {
+    approval.checked = Boolean(selected && approved.has(selected.id));
+    review.discussions.forEach((discussion, index) => {
+      buttons[index].lastElementChild.hidden = !approved.has(discussion.id);
+    });
+    copy.disabled = !review.discussions.some(discussion => approved.has(discussion.id));
+    byId('approval-status').textContent = '';
+    manualCopy.hidden = true;
+  }
+
+  function closeDemo() {
+    demo.open = false;
+    video.pause();
+    if (video.hasAttribute('src')) {
+      video.removeAttribute('src');
+      video.load();
+    }
+    byId('video-error').hidden = true;
+  }
+
+  function scoreLabel(score) {
+    return score.value + '/100';
+  }
+
+  function show(discussion) {
+    selected = discussion;
+    buttons.forEach(button => button.setAttribute('aria-current', String(button.value === discussion.id)));
+    byId('point-number').textContent = 'Point ' + discussion.number;
+    for (const field of ['title', 'status', 'observation', 'proposal']) byId(field).textContent = discussion[field];
+    byId('discussion-link').href = discussion.url;
+    byId('evidence').replaceChildren(...discussion.evidence.map(entry => {
+      const item = makeElement('li');
+      item.append(makeElement('strong', evidenceTypes.get(entry.type) + '. '), entry.summary);
+      return item;
+    }));
+    byId('score-section').hidden = discussion.scores.length === 0;
+    byId('review-scores').replaceChildren(...discussion.scores.map(score => {
+      const item = makeElement('li');
+      item.append(
+        makeElement('strong', score.claim + ' · ' + scoreLabel(score)),
+        makeElement('p', score.rationale),
+        makeElement('p', score.recommendation)
+      );
+      return item;
+    }));
+    closeDemo();
+    demo.hidden = !discussion.video;
+    byId('video-description').textContent = discussion.video?.description ?? '';
+    video.setAttribute('aria-label', 'Demonstration for point ' + discussion.number);
+    byId('references-section').hidden = discussion.references.length === 0;
+    byId('references-section').open = false;
+    byId('references').replaceChildren(...discussion.references.map(ref => {
+      const item = makeElement('li');
+      const link = makeElement('a', ref.label + ' ↗');
+      link.href = ref.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      if (ref.location) link.append(makeElement('code', ref.location));
+      item.append(link);
+      return item;
+    }));
+    byId('comments-section').hidden = discussion.comments.length === 0;
+    byId('comments-section').open = false;
+    byId('comments').replaceChildren(...discussion.comments.map(comment => {
+      const item = makeElement('article', undefined, 'note');
+      const meta = [comment.author, comment.date, comment.translated ? 'English translation' : ''].filter(Boolean);
+      const body = comment.text.trim() ? comment.text : 'No comment text';
+      item.append(makeElement('p', meta.join(' · '), 'note-meta'), makeElement('p', body, 'note-body'));
+      return item;
+    }));
+    renderSelection();
+  }
+
+  function load(next) {
+    const previous = review;
+    const previousPoint = selected;
+    review = next;
+    selected = undefined;
+    if (previous?.id !== review.id) {
+      approved = new Set();
+      try {
+        const saved = JSON.parse(localStorage.getItem(storagePrefix + review.id) ?? '[]');
+        if (Array.isArray(saved)) approved = new Set(saved);
+      } catch {}
+    }
+    byId('review-title').textContent = review.project + ' · ' + review.reference;
+    byId('review-link').href = review.url;
+    byId('review-link').hidden = false;
+    byId('count').textContent = String(review.discussions.length);
+    buttons = review.discussions.map(discussion => {
+      const button = makeElement('button', undefined, 'thread');
+      button.type = 'button';
+      button.value = discussion.id;
+      const mark = makeElement('span', '✓', 'thread-check');
+      mark.setAttribute('aria-hidden', 'true');
+      const title = makeElement('span', discussion.title);
+      const scores = discussion.scores.map(scoreLabel);
+      title.append(makeElement('span', scores.length ? scores.join(', ') : 'Not scored', 'thread-scores'));
+      button.append(makeElement('span', String(discussion.number), 'thread-number'), title, mark);
+      button.addEventListener('click', () => show(discussion));
+      return button;
+    });
+    byId('thread-list').replaceChildren(...buttons);
+    byId('review').hidden = buttons.length === 0;
+    closeDemo();
+    if (buttons.length) {
+      const active = previous?.id === review.id && review.discussions.find(discussion => discussion.id === previousPoint?.id);
+      show(active || review.discussions[0]);
+    }
+  }
+
+  function importStatus(message, isError = false) {
+    const status = byId('import-status');
+    status.hidden = !message;
+    status.textContent = message;
+    status.toggleAttribute('data-error', isError);
+  }
+
+  approval.addEventListener('change', () => {
+    if (approval.checked) approved.add(selected.id);
+    else approved.delete(selected.id);
+    try { localStorage.setItem(storagePrefix + review.id, JSON.stringify([...approved])); } catch {}
+    renderSelection();
+  });
+
+  demo.addEventListener('toggle', () => {
+    if (demo.open && selected?.video && !video.hasAttribute('src')) video.src = selected.video.src;
+    if (!demo.open) video.pause();
+  });
+  video.addEventListener('error', () => { byId('video-error').hidden = !video.hasAttribute('src'); });
+
+  copy.addEventListener('click', async () => {
+    const numbers = review.discussions.filter(discussion => approved.has(discussion.id)).map(discussion => discussion.number);
+    const message = 'Approved for ' + review.project + ' ' + review.reference + ' — points ' + numbers.join(', ');
+    const status = byId('approval-status');
+    try {
+      await navigator.clipboard.writeText(message);
+      status.textContent = 'Copied. Paste the selected points into the chat.';
+    } catch {
+      status.textContent = 'Copy this text into the chat.';
+      manualCopy.value = message;
+      manualCopy.hidden = false;
+      manualCopy.focus();
+      manualCopy.select();
+    }
+  });
+
+  async function loadHostedReview() {
+    importStatus('Loading review…');
+    try {
+      const response = await fetch(new URL('review.json', location.href), {cache: 'no-store'});
+      if (!response.ok) throw new Error();
+      const next = parseReview(await response.text());
+      load(next);
+      importStatus(next.discussions.length ? '' : 'This review has no discussions.');
+    } catch {
+      importStatus('The review could not be loaded. Reload the page to try again.', true);
+    }
+  }
+
+  if (['https:', 'http:'].includes(location.protocol)) loadHostedReview();
+  else importStatus('Open the hosted review link to load this review.', true);
+})();
+
+</script>
+</body>
+</html>

@@ -24,8 +24,11 @@ report it pending.
    Look for omitted paths and extra behavior introduced without agreement.
 2. Inspect the diff and affected callers, including existing consumers of changed
    contracts. Apply the project's actual conventions for ownership, framework
-   primitives, readability and testing. For a disputed abstraction, trace the
-   operation with and without it and identify the concrete responsibility or cost.
+   primitives, readability and testing. Independently check whether the conditions
+   and order of operations match the requirements and whether a branch, helper,
+   or layer can be simplified while preserving caller behavior. Compare the
+   current and proposed paths and cite the concrete effect. Distinguish logic
+   defects and project rule violations from optional simplifications.
 3. Probe risks introduced by this change. For example, trace unauthorized input
    through a changed write path, existing data through a schema change, or a retry
    after partial completion through a changed job. Explain the triggering condition

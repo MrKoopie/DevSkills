@@ -1,18 +1,46 @@
 # DevSkills
 
-## Development
+## Quick install for Codex
 
-Open the project you want to change in a session with Development and Git
-Workflow loaded. Start with the issue link or describe the desired outcome:
+Add the public DevSkills marketplace over HTTPS and install the two plugins
+used by the development workflow.
 
-> Use development:feature-workflow for [issue or desired outcome]. Start by
-> mapping the functional requirements.
+```sh
+codex plugin marketplace add https://github.com/MrKoopie/DevSkills.git --ref main
+codex plugin add development@devskills
+codex plugin add git-workflow@devskills
+```
 
-The first response gives you the full requirements table, difficulty per ID and
-open questions. Confirm the table or correct specific IDs. Each workflow update shows a two-row Mermaid diagram marking completed
-steps. A thick border and a “current” label highlight the active stage. Build, self-review, independent technical review
-and functional/UX review each produce a separate chat update with results and
-one concrete next action. You can also invoke any skill below on its own.
+If DevSkills is already registered and follows `main`, run
+`codex plugin marketplace upgrade devskills` before installing the plugins.
+Open your project in a new Codex chat after installation. For desktop setup,
+pinned releases, migrations from Feedback Triage and other clients, see the [installation guide](INSTALL.md).
+
+## Plugins
+
+| Plugin | Use it to |
+| --- | --- |
+| Development | Plan and prototype a feature, build and test it, then run self-review, independent technical review, validation against the original request and user acceptance. |
+| Laravel | Design, implement and test Laravel changes, including APIs, Filament and pre-commit checks. |
+| UX | Improve layout, spacing, alignment and responsive behavior. |
+| Git Workflow | Sync branches, process GitHub PR or GitLab MR feedback, and monitor reviews and CI in Codex. |
+| App Modernization | Capture an app's current behavior and use it to verify a staged rewrite. |
+
+## Development quick start
+
+In a new chat for the project you want to change, paste this prompt and replace
+the example with your issue link or desired outcome.
+
+> Use `development:feature-workflow` for this feature. Add a shipment report
+> that defaults to the previous calendar month and lets authorized users export
+> their assigned stores as CSV. Start by mapping the functional requirements.
+> Show the requirement IDs, estimates and open questions for me to confirm.
+
+Confirm or correct the requirements, then try the prototype. After you confirm
+its behavior, DevSkills prepares the technical plan and asks an independent
+reviewer to check it. The workflow reports each build and review separately and
+uses a two-row Mermaid diagram to highlight the current step. You can also
+invoke any skill below on its own.
 
 | Step | Skill | Suggested next action when ready |
 | --- | --- | --- |
@@ -35,13 +63,6 @@ Developers can test intermediate versions throughout.
 
 Use [refactor](plugins/development/skills/refactor/SKILL.md) independently
 or during implementation to restructure code while preserving observed behavior.
-
-## Installation
-
-See the [installation guide](INSTALL.md) for Codex App and CLI,
-Claude Code, Cursor, Factory Droid, GitHub Copilot CLI, Kimi Code and Gemini CLI.
-Codex and Claude provide all plugins; the other packaged clients currently
-provide Development and Git Workflow.
 
 ## UX
 
@@ -73,13 +94,18 @@ Pushing, creating a PR, merging into main, and deploying require authorization.
 
 When several discussions need a decision together, keep one stable number per
 discussion and review the evidence, score, and proposed action for each point.
+Add `--include-reactions` when collecting feedback for the viewer. It shows
+original messages, replies, and emoji reactions. Translations are available
+separately.
 The [English browser viewer](plugins/git-workflow/skills/process-pr-feedback/assets/review-viewer.html)
 automatically loads the [review JSON](plugins/git-workflow/skills/process-pr-feedback/references/review-viewer.md)
-from the server. Select and copy the relevant numbers, then confirm the decision
-in the existing Codex chat.
+from the server. The interface is in English. Findings, recommendations and
+other human-readable content follow the user's preferred language. Select and
+copy the relevant numbers, then confirm the decision in the existing Codex chat.
 
-Use a video when it helps explain the evidence. Put the explanation and result
-on screen in the recording. For authorized remote reviews, use an authenticated,
+Include a short video for every point that changes or references visible GUI
+behavior, including small changes. Put the point number, explanation and result
+on screen. For authorized remote reviews, use an authenticated,
 time-limited HTTPS preview, such as Expose. Serve the HTML, JSON and media with
 `Cache-Control: no-store` and verify that sign-out or session expiry blocks
 access. Share the URL, sign-in details and expiry privately.
@@ -133,36 +159,6 @@ Catalog registration prepares distribution; it does not install or publish the p
 1. Load the `development` plugin in a harness with native subagent support, then invoke `development:validate-original-request` with the target repository, base/head commit SHAs, and issue URL or identifier when available. Supply project run instructions and the available browser environment.
 2. For GitHub or GitLab, the parent collects the complete issue and comments with `python3 plugins/development/scripts/fetch_issue.py github --repo OWNER/REPO --number 123` or the corresponding `gitlab` command. Add `--host HOST` for a self-managed instance. Other trackers require an available CLI or connector. If the issue is missing, inaccessible, or incomplete, the parent presents a reconstructed full-conversation brief and waits for your confirmation before launching the subagents.
 3. Review the single report's functional, UX, business/process, and technical verdicts, blocking findings, and any new project tests. Before committing validation-related source changes, run `python3 plugins/development/scripts/check_validation_artifacts.py --repo PATH` to reject staged or tracked `.ai/triage/` and `.ai/work/` artifacts.
-
-## Validation harness capabilities
-
-Capability snapshot for the original single-validator route: **2026-09-24**. `verified` means a real native subagent completed that part of a disposable fixture run; `unavailable` means this host could not execute it; `untested` means there is no execution evidence. These rows do not prove that the newer three-reviewer orchestration works in a harness. Documentation and descriptor discovery alone do not verify an independent audit. Browser routes below are documented options, all untested here because the fixtures were nonvisual. A visual audit still needs an embedded screenshot for each affected normal, error, and recovery state, with background I/O correlated to that browser step. The UX assessment applies to nonvisual journeys too.
-
-| Harness | Subagent launch | Compact handoff | Returned report | Browser route | Host evidence |
-| --- | --- | --- | --- | --- | --- |
-| Codex App / CLI | verified (App, CLI) | verified (App, CLI) | verified (App, CLI) | untested | App native `spawn_agent` exercised on synthetic briefs and paginated issue fixtures. CLI 0.154.0 with `gpt-5.5` launched one fresh-context child in a disposable Python fixture; the child returned a matching source/SHA Fail report and added a failing negative test. CLI browser route remains untested. |
-| Claude Code | verified | verified | verified | untested | `claude --version`: 2.1.263; `claude -p --plugin-dir ./plugin` fixture launched one child, returned a matching source/SHA report and Pass, and ran 15 tests. Empty-diff baseline smoke only. |
-| Cursor | unavailable (agent CLI) | untested | untested | untested | `cursor --version`: editor 2.1.46. `cursor agent --help` reported missing cursor-agent, then failed its automatic download with DNS error; no agent run. |
-| Factory Droid | untested | untested | untested | untested | `command -v droid`: absent. |
-| GitHub Copilot CLI | untested | untested | untested | untested | `command -v copilot`: absent. |
-| Kimi Code | untested | untested | untested | untested | `command -v kimi`: absent. |
-| Gemini CLI | untested | untested | untested | untested | `command -v gemini`: absent. |
-
-Three-reviewer update, **2026-09-25**: Codex App launched the read-only business and technical reviewers with matching source, head SHA, and clean-tree snapshot, then launched the primary independently and reconciled their returns into one ignored report at the validated revision. This verifies the nonvisual three-role route in Codex App for this repository. Visual evidence and the three-role route in the other harnesses remain untested.
-
-Use the loaded harness's native tool schema. `HANDOFF` below means the same compact JSON for all three roles, including the exact pre-existing working-tree manifest when the target is dirty. `CONTRACT` means the installed path to the corresponding [primary](plugins/development/skills/validate-original-request/references/subagent-contract.md), [business/process](plugins/development/skills/validate-original-request/references/business-process-contract.md), or [technical](plugins/development/skills/validate-original-request/references/technical-contract.md) contract. For named agent tools, dispatch `validate-business-process` and `validate-technical-implementation` from the parent and wait for both before dispatching `validate-original-request`. Reconcile their returns in the one report. The parent handles orchestration because some harnesses prohibit nested subagents. Resolve the source and any required user confirmation before dispatch. If a required role cannot run, disclose the missing review and do not claim a complete audit verdict.
-
-| Harness | Documented dispatch and adapter | Documented visual route (not execution proof) |
-| --- | --- | --- |
-| Codex | Current V2 `spawn_agent({task_name: "original_request_audit", fork_turns: "none", message: "Read CONTRACT and audit HANDOFF"})`; use the native wait/return tools. Older tool schemas differ; never pass an unsupported history flag or inherit the full conversation. [Official tool implementation](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs). | An available browser tool in the App, or a configured browser MCP server in CLI; inspect the actual child tool surface. [MCP configuration](https://developers.openai.com/codex/mcp). |
-| Claude Code | Load `--plugin-dir /absolute/plugin/path`; ask “Use the development:validate-original-request subagent with HANDOFF.” Native `Agent` (named `Task` by this installed build) takes `subagent_type`, `description`, and `prompt`. The plugin's `agents/validate-original-request.md` supplies the contract. `--agent` alone selects the main agent and does not prove delegation. [Subagents](https://code.claude.com/docs/en/sub-agents), [plugin agents](https://code.claude.com/docs/en/plugins-reference). | Configured Playwright MCP inherited by the child, or Chrome integration where available. [Browser MCP example](https://code.claude.com/docs/en/sub-agents), [Chrome](https://code.claude.com/docs/en/chrome). |
-| Cursor | Ask Agent “Launch a fresh subagent to read CONTRACT and audit HANDOFF; return the contract return block.” Use its exposed task tool; official ACP `cursor/task` is a notification, not a callable launcher. No extra plugin descriptor is required for task-prompt delegation. [Subagents](https://cursor.com/docs/subagents), [ACP](https://cursor.com/docs/cli/acp). | Built-in browser subagent / browser MCP. Verify availability to the validator and return correlated evidence. [CLI MCP](https://cursor.com/docs/cli/mcp). |
-| Factory Droid | `Task({subagent_type: "validate-original-request", description: "Validate original request", prompt: HANDOFF})`; plugin discovery uses `droids/validate-original-request.md`. [Task schema](https://docs.factory.ai/cli/configuration/custom-droids), [plugin layout](https://docs.factory.ai/guides/building/building-plugins). | Configured MCP or `agent-browser` through the shell; separately collect correlated I/O. [Automated QA](https://docs.factory.ai/guides/skills/automated-qa). |
-| GitHub Copilot CLI | `task(agent_type="validate-original-request", ...)` with HANDOFF as the task prompt in the loaded tool schema; plugin `agents/` accepts `.md` as well as `.agent.md`, so the shared descriptor suffices. Verify discovery using `/agent`. [Plugin agents](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-creating), [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [task dispatch](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/fleet-mode). | Configured browser MCP; inspect tools with `copilot mcp get NAME`. Do not assume the cloud agent's default Playwright setup exists in CLI. [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference). |
-| Kimi Code | `Agent({subagent_type: "validate-original-request", description: "Validate original request", prompt: HANDOFF})`; plugin discovery uses the shared `agents/` descriptor. [Agent tools](https://github.com/moonshotai/kimi-code/blob/main/docs/en/reference/tools.md), [plugin discovery](https://github.com/moonshotai/kimi-code/blob/main/docs/en/customization/plugins.md). | A configured browser MCP server inherited by the child; no browser is bundled here. [MCP/plugin configuration](https://github.com/moonshotai/kimi-code/blob/main/docs/en/customization/plugins.md). |
-| Gemini CLI | Extension `agents/*.md` exposes each agent as a tool of its declared name. Call the discovered `validate-original-request` tool with HANDOFF in its task input; inspect its generated schema. The shared descriptor needs no extra extension-local path. [Extension reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md), [subagents](https://github.com/google-gemini/gemini-cli/blob/main/docs/core/subagents.md). | Grant a configured browser MCP to the validator. The optional `browser_agent` is disabled by default and subagents cannot call other subagents, so enabling it alone does not give the validator visual proof. [Subagents and browser configuration](https://github.com/google-gemini/gemini-cli/blob/main/docs/core/subagents.md). |
-
-The shared agent and Factory droid descriptors omit tool allowlists deliberately: their documented defaults inherit tools for shell tests and configured MCP access. The primary role owns normal-suite test edits, local reports, and browser proof; the two specialist roles are read-only. Each descriptor points to its contract rather than duplicating the procedure. Host policy can still restrict tools; missing required proof remains Unverified. The [report template](plugins/development/skills/validate-original-request/references/report-template.md) and artifact guard apply to every harness.
 
 ## Distribution catalogs
 

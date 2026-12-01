@@ -55,6 +55,14 @@ or API, a runnable input/output simulation can demonstrate success and relevant
 rejection or recovery. Open or run the artifact, exercise the changed path and
 report what worked. Give the user the diagram, a usable artifact link or local
 entry point, and a short scenario to try. Identify simulated effects explicitly.
+
+Record a short video of any GUI change or referenced GUI behavior in the
+prototype, including small changes to text, layout, or a status indicator. Show
+the relevant action and visible result. Include the requirement ID, a brief
+on-screen explanation, and whether the recording shows a simulation. A single
+video can cover several requirements when each is identifiable. If recording is
+blocked, report the exact blocker and mark video evidence as pending.
+
 Ask the user to confirm the demonstrated behavior before technical planning.
 If feedback changes the behavior, update the requirements table, flow and
 prototype, and obtain confirmation of the revised version.

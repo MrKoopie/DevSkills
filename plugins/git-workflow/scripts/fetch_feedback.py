@@ -5,13 +5,31 @@ import argparse
 import json
 import subprocess
 import sys
+import time
+from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import quote
 
 
-def run(command):
+REACTION_TIMEOUT = 60
+REACTION_EMOJI = {
+    "+1": "👍",
+    "-1": "👎",
+    "thumbsup": "👍",
+    "thumbsdown": "👎",
+    "laugh": "😄",
+    "confused": "😕",
+    "heart": "❤️",
+    "hooray": "🎉",
+    "tada": "🎉",
+    "rocket": "🚀",
+    "eyes": "👀",
+}
+
+
+def run(command, *, timeout=300):
     try:
-        result = subprocess.run(command, text=True, capture_output=True, check=False, timeout=300)
+        result = subprocess.run(command, text=True, capture_output=True, check=False, timeout=timeout)
     except subprocess.TimeoutExpired as error:
         raise RuntimeError(f"{command[0]} timed out for {command[-1]}") from error
     except OSError as error:
@@ -58,10 +76,68 @@ def require_head_sha(provider, *candidates):
     raise RuntimeError(f"Missing current {provider} head SHA")
 
 
+def is_reaction_name(value):
+    if not isinstance(value, str):
+        return False
+
+    visible = value.replace("\u200d", "")
+    return bool(visible.strip()) and visible.isprintable()
+
+
+def display_reactions(counts):
+    displayed = Counter()
+    for name, count in counts.items():
+        if count:
+            displayed[REACTION_EMOJI.get(name, name)] += count
+
+    return [{"emoji": emoji, "count": count} for emoji, count in displayed.items()]
+
+
+def github_reaction_summary(summary):
+    if not isinstance(summary, dict) or type(summary.get("total_count")) is not int:
+        return None
+
+    counts = {name: count for name, count in summary.items() if name not in ("url", "total_count")}
+    if any(not is_reaction_name(name) or type(count) is not int or count < 0 for name, count in counts.items()):
+        return None
+    if sum(counts.values()) != summary["total_count"]:
+        return None
+
+    return display_reactions(counts)
+
+
+def read_reactions(command, name_key, *, deadline, slurped=False):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None
+
+    try:
+        items = run(command, timeout=remaining)
+    except RuntimeError:
+        return None
+
+    if not isinstance(items, list):
+        return None
+    if slurped:
+        if not items or any(not isinstance(page, list) for page in items):
+            return None
+        items = [item for page in items for item in page]
+
+    counts = Counter()
+    for item in items:
+        name = item.get(name_key) if isinstance(item, dict) else None
+        if not is_reaction_name(name):
+            return None
+        counts[name] += 1
+
+    return display_reactions(counts)
+
+
 def github(args):
     owner, repo = args.repo.split("/", 1)
     base = f"repos/{owner}/{repo}"
     host = ["--hostname", args.host] if args.host else []
+    include_reactions = getattr(args, "include_reactions", False)
     metadata = run(["gh", "api", *host, f"{base}/pulls/{args.number}"])
 
     if not isinstance(metadata, dict) or not isinstance(metadata.get("head"), dict):
@@ -88,7 +164,7 @@ def github(args):
 
                 body = feedback_body(item, kind)
                 created_at = feedback_timestamp(item, kind, item.get("submitted_at") if kind == "review" else None)
-                records.append({
+                record = {
                     "source": kind,
                     "id": str(item["id"]),
                     "body": body,
@@ -102,7 +178,12 @@ def github(args):
                     "commit_id": item.get("commit_id") if kind == "review" else None,
                     "submitted_at": item.get("submitted_at") if kind == "review" else None,
                     "created_at": created_at,
-                })
+                }
+
+                if include_reactions and kind == "inline":
+                    record["reactions"] = github_reaction_summary(item.get("reactions"))
+
+                records.append(record)
 
     query = """query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
       repository(owner: $owner, name: $repo) {
@@ -172,6 +253,16 @@ def github(args):
             record["outdated"] = thread["isOutdated"]
         except KeyError as error:
             raise RuntimeError(f"Missing GitHub review thread state for inline comment {record['id']}") from error
+
+    if include_reactions:
+        reaction_deadline = time.monotonic() + REACTION_TIMEOUT
+        for record in records:
+            if record["source"] == "inline" and record["reactions"] is None:
+                comment_id = quote(record["id"], safe="")
+                record["reactions"] = read_reactions([
+                    "gh", "api", *host, "--method", "GET", "--paginate", "--slurp",
+                    f"{base}/pulls/comments/{comment_id}/reactions?per_page=100",
+                ], "content", deadline=reaction_deadline, slurped=True)
 
     return {
         "provider": "github",
@@ -248,6 +339,16 @@ def gitlab(args):
                     "created_at": created_at,
                 })
 
+    if getattr(args, "include_reactions", False):
+        reaction_deadline = time.monotonic() + REACTION_TIMEOUT
+        for record in records:
+            if record["discussion_id"] and record["individual_note"] is not True and not record["system"]:
+                note_id = quote(record["id"], safe="")
+                record["reactions"] = read_reactions([
+                    "glab", "api", *host, "--method", "GET", "--paginate",
+                    f"{base}/notes/{note_id}/award_emoji?per_page=100",
+                ], "name", deadline=reaction_deadline)
+
     return {
         "provider": "gitlab",
         "target": metadata.get("web_url"),
@@ -263,6 +364,7 @@ def main():
     parser.add_argument("--repo", required=True, help="owner/repo or GitLab full project path")
     parser.add_argument("--number", required=True, type=int, help="PR number or MR IID")
     parser.add_argument("--host", help="GitHub or GitLab host for self-managed instances")
+    parser.add_argument("--include-reactions", action="store_true", help="fetch emoji counts for review discussion comments")
     args = parser.parse_args()
 
     if args.number < 1 or "/" not in args.repo or args.repo.startswith("/") or args.repo.endswith("/"):

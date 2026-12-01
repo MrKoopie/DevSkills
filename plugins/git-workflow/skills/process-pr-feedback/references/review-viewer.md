@@ -6,10 +6,11 @@ The viewer loads it automatically when opened and keeps point selections local
 to the browser. Follow the [skill's access requirements](../SKILL.md) when
 sharing a remote preview.
 
-Use UTF-8 JSON with `version` set to `1`. Human-readable content, including
-titles, findings, recommendations, and video descriptions, can be in the user's
-preferred language. Keep field names and fixed values such as evidence types as
-documented. The viewer interface is in English.
+Use UTF-8 JSON with `version` set to `1`. Titles, findings, recommendations,
+translations, and video descriptions can be in the user's preferred language.
+Keep field names and fixed values such as evidence types as documented. The
+viewer interface is in English. Original comment text retains its source
+language and formatting.
 
 Here is a complete example.
 
@@ -44,7 +45,27 @@ Here is a complete example.
         }
       ],
       "proposal": "Check the flag before reading the cache.",
-      "url": "https://github.com/example/project/pull/42#discussion_r123"
+      "url": "https://github.com/example/project/pull/42#discussion_r123",
+      "comments": [
+        {
+          "author": "reviewer",
+          "date": "2026-01-15T10:00:00Z",
+          "url": "https://github.com/example/project/pull/42#discussion_r123",
+          "text": "Please check the flag first.\n\nThe `cache.get()` call runs when caching is disabled.",
+          "reactions": [{"emoji": "👍", "count": 2}],
+          "translation": {
+            "language": "Nederlands",
+            "text": "Controleer eerst de vlag.\n\nDe aanroep `cache.get()` gebeurt ook wanneer caching uitstaat."
+          }
+        },
+        {
+          "author": "maintainer",
+          "date": "2026-01-15T10:05:00Z",
+          "url": "https://github.com/example/project/pull/42#discussion_r124",
+          "text": "Confirmed.",
+          "reactions": []
+        }
+      ]
     }
   ]
 }
@@ -59,9 +80,18 @@ Here is a complete example.
   include the evidence-based rationale and recommended action. When there are
   no scored claims, omit `scores` or use an empty array.
 - Optional `references` entries use `label`, `url`, and optional `location`.
-  Optional `comments` entries use `author`, `text`, and optional `date` and
-  `translated`. Preserve comments without a body by using an empty string for
-  `text`. Set `translated` to `true` for translated comments. Use HTTP(S) source links.
-- An optional `video` has a `description` and a `src` containing the
+  Use HTTP(S) source links.
+- Include the original thread in `comments`, starting with the opening comment
+  and continuing with every reply in chronological order. Copy the provider's
+  `body` into `text` verbatim, including newlines, Markdown and empty strings.
+  Map the provider's author, `created_at` and `url` to `author`, `date` and
+  `url`. Use the separate optional `translation` object with `language` and
+  `text`. Older data can still use the legacy `translated` flag.
+- Copy each message's `reactions` array with its emoji names or symbols and
+  positive counts. Use an empty array when the provider confirms zero reactions
+  and `null` when the data is unavailable.
+- A `video` has a `description` and a `src` containing the
   complete recording as a `data:video/webm;base64,…` or
-  `data:video/mp4;base64,…` URI. Include on-screen explanation in the recording.
+  `data:video/mp4;base64,…` URI. Include it for each point that changes or
+  references visible GUI behavior. Include the point number, explanation and
+  visible result in the recording itself.

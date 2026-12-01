@@ -90,7 +90,62 @@ class FetchFeedbackTests(unittest.TestCase):
         self.assertEqual(result["head_sha"], "abc")
         self.assertTrue(all("--paginate" in command and "--slurp" in command for command in commands[1:]))
         self.assertEqual([item.get("resolved") for item in result["records"] if item["source"] == "inline"], [True, True])
+        self.assertTrue(all("reactions" not in record for record in result["records"]))
         self.assertFalse(responses)
+
+    def test_github_inline_reactions_use_summary_or_consume_all_fallback_pages(self):
+        created_at = "2026-09-24T10:02:00Z"
+        root = {"id": 3, "body": "  **root**\n", "created_at": created_at,
+                "reactions": {"total_count": 2, "+1": 2, "heart": 0, "url": "https://example.test/3"}}
+        reply = {"id": 5, "body": "", "in_reply_to_id": 3, "created_at": created_at,
+                 "user": {"login": "reply-author"}, "html_url": "https://example.test/5",
+                 "reactions": {"total_count": 2, "eyes": 1}}
+        no_reactions = {"id": 6, "body": "No reactions", "in_reply_to_id": 3, "created_at": created_at,
+                        "reactions": {"total_count": 0}}
+        unreadable = {"id": 7, "body": "Unavailable", "in_reply_to_id": 3, "created_at": created_at}
+        responses = {
+            "repos/o/r/pulls/4": {"html_url": "https://github.example/o/r/pull/4", "head": {"sha": "abc"}},
+            "repos/o/r/pulls/4/reviews?per_page=100": [[]],
+            "repos/o/r/pulls/4/comments?per_page=100": [[root, reply], [no_reactions, unreadable]],
+            "repos/o/r/issues/4/comments?per_page=100": [[]],
+            "graphql": [{"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+                {"id": "T1", "isResolved": False, "isOutdated": False,
+                 "comments": {"nodes": [{"databaseId": 3}]}}
+            ]}}}}}],
+            "repos/o/r/pulls/comments/5/reactions?per_page=100": [
+                [{"content": "eyes"}, {"content": "custom_emoji"}], [{"content": "eyes"}],
+            ],
+        }
+
+        def fake_run(command, **_):
+            endpoint = "graphql" if "graphql" in command else command[-1]
+            if endpoint == "repos/o/r/pulls/comments/7/reactions?per_page=100":
+                return subprocess.CompletedProcess(command, 1, "", "HTTP 404")
+            return subprocess.CompletedProcess(command, 0, json.dumps(responses.pop(endpoint)), "")
+
+        with patch.object(fetch_feedback.subprocess, "run", side_effect=fake_run) as cli:
+            result = fetch_feedback.github(SimpleNamespace(repo="o/r", number=4, host="github.example", include_reactions=True))
+
+        records = result["records"]
+        self.assertEqual([record["id"] for record in records], ["3", "5", "6", "7"])
+        self.assertEqual([record.get("reactions", "missing") for record in records], [
+            [{"emoji": "👍", "count": 2}],
+            [{"emoji": "👀", "count": 2}, {"emoji": "custom_emoji", "count": 1}],
+            [],
+            None,
+        ])
+        self.assertEqual(records[0]["body"], "  **root**\n")
+        self.assertEqual(records[1]["body"], "")
+        self.assertEqual(records[1]["author"], "reply-author")
+        self.assertEqual(records[1]["url"], "https://example.test/5")
+        self.assertEqual(records[1]["created_at"], "2026-09-24T10:02:00.000000Z")
+        self.assertFalse(responses)
+        reaction_commands = [call.args[0] for call in cli.call_args_list if "/reactions?" in call.args[0][-1]]
+        self.assertEqual(len(reaction_commands), 2)
+        for command in reaction_commands:
+            self.assertIn("--slurp", command)
+            self.assertIn("--paginate", command)
+            self.assertIn("github.example", command)
 
     def test_gitlab_deduplicates_notes_across_discussions_and_notes(self):
         responses = [
@@ -112,6 +167,64 @@ class FetchFeedbackTests(unittest.TestCase):
         self.assertTrue(all("--paginate" in command for command in commands[1:]))
         self.assertTrue(all("--hostname" in command for command in commands))
         self.assertIn("projects/g%2Fp/merge_requests/7", commands[0])
+        self.assertTrue(all("reactions" not in record for record in result["records"]))
+
+    def test_gitlab_discussion_reactions_distinguish_empty_awards_from_failure(self):
+        base = "projects/g%2Fsub%2Fp/merge_requests/7"
+        created_at = "2026-09-24T10:00:00Z"
+        root = {"id": 10, "body": "root", "created_at": created_at}
+        reply = {"id": 11, "body": "", "created_at": "2026-09-24T10:01:00Z",
+                 "author": {"username": "reviewer"}}
+        latest = {"id": 12, "body": "latest", "created_at": "2026-09-24T10:02:00Z"}
+        individual = {"id": 13, "body": "standalone", "created_at": created_at}
+        system_note = {"id": 14, "body": "system", "created_at": created_at, "system": True}
+        after_deadline = {"id": 15, "body": "still delivered", "created_at": "2026-09-24T10:03:00Z"}
+        target = "https://gitlab.example/g/sub/p/-/merge_requests/7"
+        responses = {
+            base: {"web_url": target, "sha": "abc"},
+            f"{base}/discussions?per_page=100": [
+                {"id": "D", "individual_note": False, "notes": [root, reply, latest, after_deadline, system_note]},
+                {"id": "I", "individual_note": True, "notes": [individual]},
+            ],
+            f"{base}/notes?per_page=100": [root, individual],
+            f"{base}/notes/10/award_emoji?per_page=100": [
+                {"name": "thumbsup"}, {"name": "team_emoji"}, {"name": "thumbsup"},
+            ],
+            f"{base}/notes/11/award_emoji?per_page=100": [],
+            f"{base}/notes/12/award_emoji?per_page=100": [{"name": "eyes"}, {"name": None}],
+        }
+
+        def fake_run(command, **_):
+            return subprocess.CompletedProcess(command, 0, json.dumps(responses.pop(command[-1])), "")
+
+        with (
+            patch.object(fetch_feedback.subprocess, "run", side_effect=fake_run) as cli,
+            patch("time.monotonic", side_effect=[100, 100, 110, 150, 160]),
+        ):
+            result = fetch_feedback.gitlab(SimpleNamespace(repo="g/sub/p", number=7, host="gitlab.example", include_reactions=True))
+
+        records = result["records"]
+        self.assertEqual([record["id"] for record in records], ["10", "11", "12", "15", "14", "13"])
+        self.assertEqual([record.get("reactions", "missing") for record in records], [
+            [{"emoji": "👍", "count": 2}, {"emoji": "team_emoji", "count": 1}],
+            [],
+            None,
+            None,
+            "missing",
+            "missing",
+        ])
+        self.assertEqual(records[1]["body"], "")
+        self.assertEqual(records[1]["author"], "reviewer")
+        self.assertEqual(records[1]["url"], f"{target}#note_11")
+        self.assertEqual(records[1]["created_at"], "2026-09-24T10:01:00.000000Z")
+        self.assertEqual(records[3]["body"], "still delivered")
+        self.assertFalse(responses)
+        reaction_calls = [call for call in cli.call_args_list if "/award_emoji?" in call.args[0][-1]]
+        self.assertEqual([call.kwargs["timeout"] for call in reaction_calls], [60, 50, 10])
+        for call in reaction_calls:
+            command = call.args[0]
+            self.assertIn("--paginate", command)
+            self.assertIn("gitlab.example", command)
 
     def test_cli_failure_aborts_collection(self):
         failed = subprocess.CompletedProcess(["gh"], 1, "", "authentication failed")

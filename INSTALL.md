@@ -1,6 +1,6 @@
 # Install DevSkills
 
-Install **v0.5.1** from the [published version](https://github.com/MrKoopie/DevSkills/tree/v0.5.1).
+Install **v0.5.2** from the [published version](https://github.com/MrKoopie/DevSkills/tree/v0.5.2).
 You need Git and the client you want to use. Choose the plugins you need.
 The full Development workflow uses Git Workflow for PR/MR feedback.
 App Modernization uses Development for its independent final audit.
@@ -20,7 +20,7 @@ Git Workflow's background PR/MR watch requires Codex on a Unix host.
 
 Choose one marketplace registration:
 
-- To pin this release, run `codex plugin marketplace add MrKoopie/DevSkills --ref v0.5.1`.
+- To pin this release, run `codex plugin marketplace add https://github.com/MrKoopie/DevSkills.git --ref v0.5.2`.
 - To follow the latest published release on refresh, run
   `codex plugin marketplace add https://github.com/MrKoopie/DevSkills.git --ref main`.
 
@@ -49,7 +49,7 @@ See the [Codex plugin documentation](https://developers.openai.com/plugins/build
 Register the tagged marketplace and install the plugins you need:
 
 ```sh
-claude plugin marketplace add 'MrKoopie/DevSkills#v0.5.1'
+claude plugin marketplace add 'MrKoopie/DevSkills#v0.5.2'
 claude plugin install development@devskills
 claude plugin install laravel@devskills
 claude plugin install app-modernization@devskills
@@ -69,13 +69,26 @@ in the following sections. Clone it once and run their terminal commands
 from the resulting DevSkills directory:
 
 ```sh
-git clone --depth 1 --branch v0.5.1 https://github.com/MrKoopie/DevSkills.git DevSkills
+git clone --depth 1 --branch v0.5.2 https://github.com/MrKoopie/DevSkills.git DevSkills
 cd DevSkills
 git describe --tags --exact-match
 ```
 
-The last command should print `v0.5.1`. Keep this directory in place
+The last command should print `v0.5.2`. Keep this directory in place
 when a client registers it as a local marketplace.
+
+### Update an existing checkout
+
+From your existing DevSkills directory, fetch and switch to the selected release:
+
+```sh
+git fetch --depth 1 origin tag v0.5.2 &&
+git switch --detach v0.5.2 &&
+git describe --tags --exact-match
+```
+
+Once the last command prints `v0.5.2`, reinstall or update the plugins
+using the instructions for your client below.
 
 ## Cursor
 
@@ -151,8 +164,39 @@ gemini extensions install ./plugins/git-workflow
 gemini extensions list
 ```
 
-Start a new Gemini session to load its skills and agents. Each plugin directory contains its own extension manifest.
+If an extension is already installed from this checkout, switch the checkout
+to the newer release as described above, then update the installed copy:
+
+```sh
+gemini extensions update development
+gemini extensions update git-workflow
+gemini extensions list
+```
+
+If you are switching source directories or selecting an older release, uninstall
+each affected extension by name with `gemini extensions uninstall <name>`,
+then run its install command from the selected checkout. Start a new Gemini
+session to load the updated skills and agents.
 See the [Gemini extension reference](https://geminicli.com/docs/extensions/reference/).
+
+## Upgrade from Feedback Triage
+
+The replacement skills are available from v0.5.0. In Codex, if the marketplace
+follows `main`, run `codex plugin marketplace upgrade devskills`. If it is
+pinned to an older release, use the registration steps above to remove the
+existing marketplace and register a tag at v0.5.0 or later, or switch to
+`main`. For checkout-based clients, [update the existing checkout](#update-an-existing-checkout)
+to the selected release. For Cursor, refresh the marketplace that follows
+public `main`.
+
+Install or update Development and Git Workflow. Use
+`development:validate-original-request` for original-request validation,
+`git-workflow:process-pr-feedback` for PR/MR feedback, and
+`git-workflow:watch-pr-events` for monitoring in Codex.
+
+If your client still lists the old Feedback Triage plugin, remove it through the
+client's plugin manager after confirming the replacement plugins are available.
+In Codex, run `codex plugin remove feedback-triage@devskills`, then open a new chat.
 
 ## Change versions and troubleshoot
 

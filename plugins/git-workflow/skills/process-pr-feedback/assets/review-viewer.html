@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1a8udUTy5SwJ7jyv9bBAKAXWsALBurcoMViDQvjWPls='; style-src 'unsafe-inline'; connect-src 'self'; media-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YHaFczzddb2vlZldMrLDXvbmovc/xmaaG4Dn9iwvBHE='; style-src 'unsafe-inline'; connect-src 'self'; media-src data:; base-uri 'none'; form-action 'none'">
   <title>PR and MR review</title>
   <style>
     :root {
@@ -76,8 +76,16 @@
     .code-links { display: grid; gap: 8px; padding: 0; margin: 12px 0 0; list-style: none; }
     .code-links a { display: grid; gap: 3px; border-left: 3px solid #80a991; background: #eff4ee; padding: 8px 12px; overflow-wrap: anywhere; }
     .code-links code, .note-meta { color: var(--muted); font-size: .82rem; }
-    .note { margin-top: 14px; }
+    #comments { display: grid; gap: 12px; margin-top: 12px; }
+    .note { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 9px; background: #f8faf7; }
+    .note-heading { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 5px; overflow-wrap: anywhere; }
+    .note-link { margin-left: auto; font-size: .82rem; }
     .note-body { white-space: pre-wrap; }
+    .reactions-list { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 9px 0 0; }
+    .reaction-chip { min-width: 0; padding: 1px 9px; border: 1px solid var(--line); background: #fff; border-radius: 16px; font-size: .84rem; overflow-wrap: anywhere; }
+    .reaction-status { margin-top: 9px; }
+    .note-translation { margin-top: 10px; padding-top: 8px; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+    .note-translation summary { margin-bottom: 5px; }
     @media (max-width: 620px) {
       .layout { grid-template-columns: minmax(0, 1fr); gap: 17px; }
     }
@@ -131,7 +139,7 @@
           <ul id="references" class="code-links"></ul>
         </details>
         <details id="comments-section">
-          <summary>Review comments</summary>
+          <summary>Original review thread</summary>
           <div id="comments"></div>
         </details>
       </article>
@@ -230,7 +238,18 @@
           author: text(entry.author, commentField + '.author'),
           date: entry.date == null ? '' : text(entry.date, commentField + '.date'),
           text: entry.text,
-          translated: entry.translated === true
+          translated: entry.translated === true,
+          url: entry.url == null ? null : webUrl(entry.url, commentField + '.url'),
+          translation: entry.translation == null ? null : {
+            language: text(entry.translation.language, commentField + '.translation.language'),
+            text: text(entry.translation.text, commentField + '.translation.text')
+          },
+          reactions: entry.reactions == null ? null : list(entry.reactions, commentField + '.reactions').map((reaction, reactionIndex) => {
+            const reactionField = commentField + '.reactions[' + reactionIndex + ']';
+            const count = reaction?.count;
+            if (!Number.isSafeInteger(count) || count < 1) throw new Error(reactionField + '.count must be a positive integer.');
+            return {emoji: text(reaction.emoji, reactionField + '.emoji'), count};
+          })
         };
       });
       const scores = list(item.scores ?? [], field + '.scores').map((entry, scoreIndex) => {
@@ -290,6 +309,41 @@
     return score.value + '/100';
   }
 
+  function renderComment(comment, index) {
+    const item = makeElement('article', undefined, 'note');
+    const heading = makeElement('div', undefined, 'note-heading');
+    const meta = [index === 0 ? 'Original comment' : 'Reply', comment.date,
+      comment.translated ? 'Translated legacy text' : ''].filter(Boolean);
+    heading.append(makeElement('strong', comment.author), makeElement('span', meta.join(' · '), 'note-meta'));
+    if (comment.url) {
+      const link = makeElement('a', 'View on provider ↗', 'note-link');
+      link.href = comment.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      heading.append(link);
+    }
+    const body = comment.text.trim() ? comment.text : 'No comment text';
+    item.append(heading, makeElement('p', body, 'note-body'));
+    if (comment.reactions?.length) {
+      const reactions = makeElement('ul', undefined, 'reactions-list');
+      reactions.setAttribute('aria-label', 'Emoji reactions');
+      for (const reaction of comment.reactions) {
+        reactions.append(makeElement('li', reaction.emoji + ' ' + reaction.count, 'reaction-chip'));
+      }
+      item.append(reactions);
+    } else {
+      const status = comment.reactions === null ? 'Emoji reactions unavailable' : 'No emoji reactions';
+      item.append(makeElement('p', status, 'note-meta reaction-status'));
+    }
+    if (comment.translation) {
+      const translation = makeElement('details', undefined, 'note-translation');
+      translation.append(makeElement('summary', 'Translation · ' + comment.translation.language),
+        makeElement('p', comment.translation.text, 'note-body'));
+      item.append(translation);
+    }
+    return item;
+  }
+
   function show(discussion) {
     selected = discussion;
     buttons.forEach(button => button.setAttribute('aria-current', String(button.value === discussion.id)));
@@ -327,15 +381,11 @@
       item.append(link);
       return item;
     }));
-    byId('comments-section').hidden = discussion.comments.length === 0;
-    byId('comments-section').open = false;
-    byId('comments').replaceChildren(...discussion.comments.map(comment => {
-      const item = makeElement('article', undefined, 'note');
-      const meta = [comment.author, comment.date, comment.translated ? 'Translated' : ''].filter(Boolean);
-      const body = comment.text.trim() ? comment.text : 'No comment text';
-      item.append(makeElement('p', meta.join(' · '), 'note-meta'), makeElement('p', body, 'note-body'));
-      return item;
-    }));
+    const commentsSection = byId('comments-section');
+    const hasComments = discussion.comments.length > 0;
+    commentsSection.hidden = !hasComments;
+    commentsSection.open = hasComments;
+    byId('comments').replaceChildren(...discussion.comments.map(renderComment));
     renderSelection();
   }
 

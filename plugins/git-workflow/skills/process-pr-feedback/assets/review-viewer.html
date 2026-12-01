@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BlsGSx5YHiwit+BLhu8U35gbsEfPzt7XBcrHi8yN7O4='; style-src 'unsafe-inline'; connect-src 'self'; media-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1a8udUTy5SwJ7jyv9bBAKAXWsALBurcoMViDQvjWPls='; style-src 'unsafe-inline'; connect-src 'self'; media-src data:; base-uri 'none'; form-action 'none'">
   <title>PR and MR review</title>
   <style>
     :root {
@@ -331,7 +331,7 @@
     byId('comments-section').open = false;
     byId('comments').replaceChildren(...discussion.comments.map(comment => {
       const item = makeElement('article', undefined, 'note');
-      const meta = [comment.author, comment.date, comment.translated ? 'English translation' : ''].filter(Boolean);
+      const meta = [comment.author, comment.date, comment.translated ? 'Translated' : ''].filter(Boolean);
       const body = comment.text.trim() ? comment.text : 'No comment text';
       item.append(makeElement('p', meta.join(' · '), 'note-meta'), makeElement('p', body, 'note-body'));
       return item;

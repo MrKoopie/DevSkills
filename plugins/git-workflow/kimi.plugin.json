@@ -1,6 +1,6 @@
 {
   "name": "git-workflow",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Integrate upstream changes, verify before pushing, and process GitHub PR and GitLab MR feedback.",
   "skills": "./skills/",
   "interface": {

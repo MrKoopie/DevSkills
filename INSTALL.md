@@ -1,6 +1,6 @@
 # Install DevSkills
 
-Install **v0.5.0** from the [published version](https://github.com/MrKoopie/DevSkills/tree/v0.5.0).
+Install **v0.5.1** from the [published version](https://github.com/MrKoopie/DevSkills/tree/v0.5.1).
 You need Git and the client you want to use. Choose the plugins you need.
 The full Development workflow uses Git Workflow for PR/MR feedback.
 App Modernization uses Development for its independent final audit.
@@ -20,7 +20,7 @@ Git Workflow's background PR/MR watch requires Codex on a Unix host.
 
 Choose one marketplace registration:
 
-- To pin this release, run `codex plugin marketplace add MrKoopie/DevSkills --ref v0.5.0`.
+- To pin this release, run `codex plugin marketplace add MrKoopie/DevSkills --ref v0.5.1`.
 - To follow the latest published release on refresh, run
   `codex plugin marketplace add https://github.com/MrKoopie/DevSkills.git --ref main`.
 
@@ -49,7 +49,7 @@ See the [Codex plugin documentation](https://developers.openai.com/plugins/build
 Register the tagged marketplace and install the plugins you need:
 
 ```sh
-claude plugin marketplace add 'MrKoopie/DevSkills#v0.5.0'
+claude plugin marketplace add 'MrKoopie/DevSkills#v0.5.1'
 claude plugin install development@devskills
 claude plugin install laravel@devskills
 claude plugin install app-modernization@devskills
@@ -69,12 +69,12 @@ in the following sections. Clone it once and run their terminal commands
 from the resulting DevSkills directory:
 
 ```sh
-git clone --depth 1 --branch v0.5.0 https://github.com/MrKoopie/DevSkills.git DevSkills
+git clone --depth 1 --branch v0.5.1 https://github.com/MrKoopie/DevSkills.git DevSkills
 cd DevSkills
 git describe --tags --exact-match
 ```
 
-The last command should print `v0.5.0`. Keep this directory in place
+The last command should print `v0.5.1`. Keep this directory in place
 when a client registers it as a local marketplace.
 
 ## Cursor

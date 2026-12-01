@@ -6,7 +6,12 @@ The viewer loads it automatically when opened and keeps point selections local
 to the browser. Follow the [skill's access requirements](../SKILL.md) when
 sharing a remote preview.
 
-Use UTF-8 JSON with `version` set to `1`. Here is a complete example.
+Use UTF-8 JSON with `version` set to `1`. Human-readable content, including
+titles, findings, recommendations, and video descriptions, can be in the user's
+preferred language. Keep field names and fixed values such as evidence types as
+documented. The viewer interface is in English.
+
+Here is a complete example.
 
 ```json
 {
@@ -56,7 +61,7 @@ Use UTF-8 JSON with `version` set to `1`. Here is a complete example.
 - Optional `references` entries use `label`, `url`, and optional `location`.
   Optional `comments` entries use `author`, `text`, and optional `date` and
   `translated`. Preserve comments without a body by using an empty string for
-  `text`. Use HTTP(S) source links and English review text.
-- An optional `video` has an English `description` and a `src` containing the
+  `text`. Set `translated` to `true` for translated comments. Use HTTP(S) source links.
+- An optional `video` has a `description` and a `src` containing the
   complete recording as a `data:video/webm;base64,…` or
   `data:video/mp4;base64,…` URI. Include on-screen explanation in the recording.

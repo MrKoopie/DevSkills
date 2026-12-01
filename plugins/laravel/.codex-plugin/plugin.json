@@ -1,6 +1,6 @@
 {
   "name": "laravel",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Practical Laravel architecture, implementation, testing, API, Filament and pre-commit skills.",
   "author": {
     "name": "DevSkills"
